@@ -188,7 +188,7 @@ const ResultModal = ({ isOpen, stats, isNewPersonalBest, onRestart, onNextPassag
 
         {/* Weakest Keys & Misspelled Words */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+          <div className="min-w-0 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
               Top Weakest Keys
             </h3>
@@ -215,7 +215,7 @@ const ResultModal = ({ isOpen, stats, isNewPersonalBest, onRestart, onNextPassag
             )}
           </div>
 
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+          <div className="min-w-0 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
               Misspelled Words ({stats.misspelledWords.length})
             </h3>
@@ -228,13 +228,13 @@ const ResultModal = ({ isOpen, stats, isNewPersonalBest, onRestart, onNextPassag
                 {stats.misspelledWords.map((item) => (
                   <div
                     key={item.wordIndex}
-                    className="flex items-center justify-between gap-2 text-xs font-mono bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800"
+                    className="flex flex-wrap items-center justify-between gap-1.5 text-xs font-mono bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800"
                   >
-                    <span className="text-rose-600 dark:text-rose-400 line-through truncate">
+                    <span className="text-rose-600 dark:text-rose-400 line-through break-all">
                       {item.typed || '∅'}
                     </span>
-                    <span className="text-slate-400">→</span>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold truncate">
+                    <span className="text-slate-400 shrink-0">→</span>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold break-all">
                       {item.expected}
                     </span>
                   </div>
@@ -249,14 +249,14 @@ const ResultModal = ({ isOpen, stats, isNewPersonalBest, onRestart, onNextPassag
           <button
             type="button"
             onClick={onRestart}
-            className="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold py-3 px-5 rounded-xl transition-colors"
+            className="flex-1 min-h-[44px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold py-3 px-5 rounded-xl transition-colors"
           >
             Retry Same Passage
           </button>
           <button
             type="button"
             onClick={onNextPassage}
-            className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 px-5 rounded-xl transition-colors shadow-lg shadow-indigo-500/25"
+            className="flex-1 min-h-[44px] bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 px-5 rounded-xl transition-colors shadow-lg shadow-indigo-500/25"
           >
             Next Passage
           </button>

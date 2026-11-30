@@ -30,6 +30,13 @@ function formatSeconds(totalSec) {
   return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `${s}s`;
 }
 
+function simplifyForThumbMode(text) {
+  return text
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function createInitialTracker() {
   return {
     startTime: null,
@@ -71,6 +78,8 @@ function App() {
   const [history, setHistory] = useState(() => loadHistory());
   const [showHistory, setShowHistory] = useState(false);
   const [showCustomModal, setShowCustomModal] = useState(false);
+  const [mobileThumbMode, setMobileThumbMode] = useState(false);
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
   const inputRef = useRef(null);
   const timerRef = useRef(null);
@@ -79,6 +88,7 @@ function App() {
   const currentTextRef = useRef(currentText);
   const passageIndexRef = useRef(passageIndex);
   const tabPressedAtRef = useRef(0);
+  const backspaceCountedRef = useRef(false);
 
   useEffect(() => {
     currentTextRef.current = currentText;
@@ -92,6 +102,20 @@ function App() {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     saveTheme(theme);
   }, [theme]);
+
+  // Detect mobile virtual keyboard open/close via visualViewport
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    const handleResize = () => {
+      const keyboardVisible = vv.height < window.innerHeight * 0.78;
+      setIsKeyboardOpen(keyboardVisible);
+    };
+
+    vv.addEventListener('resize', handleResize);
+    return () => vv.removeEventListener('resize', handleResize);
+  }, []);
 
   const wordRanges = useMemo(() => getWordRanges(currentText), [currentText]);
   const wordRangesRef = useRef(wordRanges);
@@ -120,7 +144,12 @@ function App() {
   }, []);
 
   const resetSession = useCallback(
-    ({ keepSamePassage = false, nextCat = category, nextCustom = customText } = {}) => {
+    ({
+      keepSamePassage = false,
+      nextCat = category,
+      nextCustom = customText,
+      nextThumbMode = mobileThumbMode,
+    } = {}) => {
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;
@@ -128,13 +157,15 @@ function App() {
 
       if (!keepSamePassage) {
         const next = getNextPassage(nextCat, passageIndexRef.current, nextCustom);
-        setCurrentText(next.text);
-        currentTextRef.current = next.text;
+        const formatted = nextThumbMode ? simplifyForThumbMode(next.text) : next.text;
+        setCurrentText(formatted);
+        currentTextRef.current = formatted;
         setPassageIndex(next.index);
         passageIndexRef.current = next.index;
       }
 
       trackerRef.current = createInitialTracker();
+      backspaceCountedRef.current = false;
       userInputRef.current = '';
       setUserInput('');
       setIsStarted(false);
@@ -145,10 +176,10 @@ function App() {
       setIsNewPersonalBest(false);
 
       requestAnimationFrame(() => {
-        if (inputRef.current) inputRef.current.focus();
+        if (inputRef.current) inputRef.current.focus({ preventScroll: true });
       });
     },
-    [category, customText]
+    [category, customText, mobileThumbMode]
   );
 
   const finishTest = useCallback(
@@ -294,6 +325,7 @@ function App() {
   const handleInputKeyDown = useCallback((e) => {
     if (e.key === 'Backspace') {
       trackerRef.current.backspaceCount += 1;
+      backspaceCountedRef.current = true;
     }
   }, []);
 
@@ -312,6 +344,14 @@ function App() {
       const target = currentTextRef.current;
       const clampedValue =
         nextValue.length > target.length ? nextValue.slice(0, target.length) : nextValue;
+
+      if (clampedValue.length < prevValue.length) {
+        // Fallback for Android/iOS virtual keyboards where keydown may fire as 'Unidentified'
+        if (!backspaceCountedRef.current) {
+          trackerRef.current.backspaceCount += prevValue.length - clampedValue.length;
+        }
+      }
+      backspaceCountedRef.current = false;
 
       if (clampedValue.length > prevValue.length) {
         const tracker = trackerRef.current;
@@ -352,7 +392,8 @@ function App() {
       // Timed Mode: seamlessly auto-append a new passage when nearing the end
       if (testMode === 'timed' && target.length - clampedValue.length <= 45) {
         const next = getNextPassage(category, passageIndexRef.current, customText);
-        const appended = `${target} ${next.text}`;
+        const nextChunk = mobileThumbMode ? simplifyForThumbMode(next.text) : next.text;
+        const appended = `${target} ${nextChunk}`;
         currentTextRef.current = appended;
         passageIndexRef.current = next.index;
         setCurrentText(appended);
@@ -364,7 +405,7 @@ function App() {
         finishTest();
       }
     },
-    [category, customText, finishTest, isStarted, startTimer, syncLiveStats, testFinished, testMode]
+    [category, customText, finishTest, isStarted, mobileThumbMode, startTimer, syncLiveStats, testFinished, testMode]
   );
 
   const handleSelectCategory = (nextCat) => {
@@ -397,6 +438,12 @@ function App() {
     setHistory(clearHistoryStorage());
   };
 
+  const handleToggleThumbMode = () => {
+    const nextThumb = !mobileThumbMode;
+    setMobileThumbMode(nextThumb);
+    resetSession({ keepSamePassage: false, nextThumbMode: nextThumb });
+  };
+
   const elapsedSec = Math.floor(elapsedMs / 1000);
   const timeDisplay =
     testMode === 'timed'
@@ -406,7 +453,11 @@ function App() {
   const isActivelyTyping = isStarted && !testFinished && isFocused;
 
   return (
-    <div className="min-h-screen flex flex-col px-4 pb-10 font-sans">
+    <div
+      className={`min-h-[100dvh] flex flex-col px-3 sm:px-4 ${
+        isKeyboardOpen ? 'pb-2' : 'pb-8 sm:pb-10'
+      } font-sans overflow-x-hidden`}
+    >
       <Header
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
@@ -417,7 +468,11 @@ function App() {
         isActivelyTyping={isActivelyTyping}
       />
 
-      <main className="flex-1 flex flex-col items-center justify-center w-full max-w-5xl mx-auto">
+      <main
+        className={`flex-1 flex flex-col items-center ${
+          isKeyboardOpen ? 'justify-start pt-1' : 'justify-center'
+        } w-full max-w-5xl mx-auto`}
+      >
         <HistoryPanel
           isOpen={showHistory && !isActivelyTyping}
           history={history}
@@ -435,6 +490,8 @@ function App() {
           onSelectTime={handleSelectTime}
           onNextPassage={() => resetSession({ keepSamePassage: false })}
           onOpenCustomModal={() => setShowCustomModal(true)}
+          mobileThumbMode={mobileThumbMode}
+          onToggleThumbMode={handleToggleThumbMode}
           isActivelyTyping={isActivelyTyping}
           disabled={isStarted && !testFinished}
         />
@@ -457,30 +514,51 @@ function App() {
           disabled={testFinished}
           isFocused={isFocused}
           isCodeMode={category === 'code'}
+          isKeyboardOpen={isKeyboardOpen}
         />
 
-        {/* Bottom Controls & Keyboard Shortcut Hint */}
+        {/* Touch-Friendly Action Bar & Keyboard Shortcut Hint */}
         <div
-          className={`flex flex-col items-center gap-3 mt-1 transition-opacity duration-300 ${
-            isActivelyTyping ? 'opacity-25' : 'opacity-100'
+          className={`w-full max-w-4xl flex flex-col items-center gap-3 mt-1 transition-opacity duration-300 ${
+            isActivelyTyping ? 'opacity-30 sm:opacity-25' : 'opacity-100'
           }`}
         >
-          <button
-            type="button"
-            onClick={() => resetSession({ keepSamePassage: false })}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-              />
-            </svg>
-            <span>Restart Test</span>
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => resetSession({ keepSamePassage: false })}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium bg-white dark:bg-slate-900 sm:bg-transparent sm:dark:bg-transparent border border-slate-200 dark:border-slate-800 sm:border-transparent text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                />
+              </svg>
+              <span>Restart Test</span>
+            </button>
 
-          <p className="text-xs text-slate-500 dark:text-slate-500 text-center">
+            {category !== 'custom' && (
+              <button
+                type="button"
+                onClick={() => resetSession({ keepSamePassage: false })}
+                className="inline-flex sm:hidden items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+              >
+                <span>Next Passage</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => inputRef.current && inputRef.current.focus({ preventScroll: true })}
+              className="inline-flex lg:hidden items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium bg-indigo-600/10 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 transition-colors"
+            >
+              <span>Keyboard</span>
+            </button>
+          </div>
+
+          <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-500 text-center">
             Press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[11px]">Tab</kbd> +{' '}
             <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[11px]">Enter</kbd> or{' '}
             <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[11px]">Esc</kbd> for instant restart

@@ -54,6 +54,7 @@ const TypingArea = ({
   disabled,
   isFocused,
   isCodeMode,
+  isKeyboardOpen,
 }) => {
   const containerRef = useRef(null);
   const caretRef = useRef(null);
@@ -75,7 +76,7 @@ const TypingArea = ({
     return result;
   }, [currentText]);
 
-  // Keep the active caret scrolled into view when passages are long or auto-appended
+  // Smoothly center the active caret vertically in the visible typing window
   useEffect(() => {
     const caret = caretRef.current;
     const container = containerRef.current;
@@ -83,22 +84,26 @@ const TypingArea = ({
 
     const caretTop = caret.offsetTop;
     const caretHeight = caret.offsetHeight || 28;
-    const scrollTop = container.scrollTop;
     const viewHeight = container.clientHeight;
+    const targetTop = Math.max(0, caretTop - viewHeight / 2 + caretHeight / 2);
 
-    if (caretTop < scrollTop + 16) {
-      container.scrollTop = Math.max(0, caretTop - 16);
-    } else if (caretTop + caretHeight > scrollTop + viewHeight - 24) {
-      container.scrollTop = caretTop + caretHeight - viewHeight + 32;
+    if (Math.abs(container.scrollTop - targetTop) > 12) {
+      container.scrollTo({ top: targetTop, behavior: 'smooth' });
     }
-  }, [userInput.length]);
+  }, [userInput.length, isKeyboardOpen]);
 
   const cursorIndex = userInput.length;
 
+  const focusInput = () => {
+    if (inputRef.current && !disabled) {
+      inputRef.current.focus({ preventScroll: true });
+    }
+  };
+
   return (
     <div
-      className="relative w-full max-w-4xl mx-auto mb-5 bg-white dark:bg-slate-900/90 rounded-2xl p-5 sm:p-8 shadow-lg dark:shadow-2xl border border-slate-200 dark:border-slate-800 cursor-text transition-colors"
-      onClick={() => inputRef.current && inputRef.current.focus()}
+      className="relative w-full max-w-4xl mx-auto mb-4 sm:mb-5 bg-white dark:bg-slate-900/90 rounded-2xl p-4 sm:p-6 md:p-8 shadow-lg dark:shadow-2xl border border-slate-200 dark:border-slate-800 cursor-text transition-colors overflow-hidden"
+      onClick={focusInput}
     >
       {/* Hidden/focusable input element for desktop & mobile virtual keyboards */}
       <input
@@ -114,7 +119,10 @@ const TypingArea = ({
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"
-        spellCheck="false"
+        spellCheck={false}
+        data-gramm="false"
+        data-gramm_editor="false"
+        data-enable-grammarly="false"
         onPaste={(e) => e.preventDefault()}
         aria-label="Typing practice input"
       />
@@ -122,10 +130,12 @@ const TypingArea = ({
       {/* Character display */}
       <div
         ref={containerRef}
-        className={`relative custom-scrollbar max-h-[240px] sm:max-h-[260px] overflow-y-auto font-mono ${
+        className={`relative custom-scrollbar ${
+          isKeyboardOpen ? 'max-h-[155px]' : 'max-h-[210px] sm:max-h-[260px]'
+        } overflow-y-auto overflow-x-hidden font-mono ${
           isCodeMode
-            ? 'text-base sm:text-lg leading-relaxed'
-            : 'text-lg sm:text-2xl leading-[1.75]'
+            ? 'text-sm sm:text-base md:text-lg leading-relaxed'
+            : 'text-lg sm:text-xl md:text-2xl leading-[1.75]'
         } tracking-wide select-none pointer-events-none break-words transition-all duration-200 ${
           !isFocused && !disabled ? 'blur-[2px] opacity-60' : 'opacity-100'
         }`}
@@ -161,11 +171,17 @@ const TypingArea = ({
 
       {/* Focus prompt overlay */}
       {!isFocused && !disabled && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
-          <div className="px-4 py-2 rounded-xl bg-slate-900/85 dark:bg-slate-800/95 text-white text-sm font-medium shadow-lg backdrop-blur-sm">
-            Click or tap here to focus &amp; start typing
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={focusInput}
+          className="absolute inset-0 z-20 flex items-center justify-center p-4"
+          aria-label="Focus typing area"
+        >
+          <span className="px-4 py-2.5 rounded-xl bg-slate-900/90 dark:bg-slate-800/95 text-white text-xs sm:text-sm font-medium shadow-lg backdrop-blur-sm">
+            <span className="sm:hidden">Tap text to open keyboard</span>
+            <span className="hidden sm:inline">Click here to focus &amp; start typing</span>
+          </span>
+        </button>
       )}
     </div>
   );

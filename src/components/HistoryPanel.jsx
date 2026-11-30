@@ -5,7 +5,7 @@ const HistoryPanel = ({ isOpen, history, summary, onClear, onClose }) => {
 
   return (
     <section
-      className="w-full max-w-5xl mx-auto mb-6 bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-lg"
+      className="fixed inset-0 z-50 sm:static sm:inset-auto sm:z-auto w-full sm:max-w-5xl mx-auto sm:mb-6 bg-white dark:bg-slate-900 sm:dark:bg-slate-900/95 border-0 sm:border border-slate-200 dark:border-slate-800 sm:rounded-2xl p-4 sm:p-5 shadow-lg flex flex-col overflow-hidden"
       aria-label="Session history and personal statistics"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -66,7 +66,7 @@ const HistoryPanel = ({ isOpen, history, summary, onClear, onClose }) => {
           Complete a typing session to record your first result.
         </p>
       ) : (
-        <div className="overflow-x-auto max-h-56 overflow-y-auto custom-scrollbar">
+        <div className="overflow-x-auto flex-1 sm:flex-none sm:max-h-56 overflow-y-auto custom-scrollbar">
           <table className="w-full text-left text-xs">
             <thead className="text-[11px] uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
               <tr>

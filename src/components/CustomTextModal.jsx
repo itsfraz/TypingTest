@@ -5,7 +5,7 @@ const CustomTextModal = ({ initialText, onSave, onClose }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const cleaned = draft.replace(/\s+/g, ' ').trim();
+    const cleaned = draft.replace(/\s+/g, ' ').trim().slice(0, 5000);
     if (cleaned.length < 5) return;
     onSave(cleaned);
   };
@@ -32,6 +32,7 @@ const CustomTextModal = ({ initialText, onSave, onClose }) => {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           rows={6}
+          maxLength={5000}
           placeholder="Paste your custom text here (at least 5 characters)..."
           className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 text-sm font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-4"
           autoFocus

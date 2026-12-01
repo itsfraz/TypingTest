@@ -3,12 +3,30 @@ const THEME_KEY = 'typemaster_theme_v1';
 const CUSTOM_TEXT_KEY = 'typemaster_custom_text_v1';
 const MAX_HISTORY_ITEMS = 15;
 
+const MAX_CUSTOM_TEXT_LENGTH = 5000;
+
+function isValidSession(item) {
+  return (
+    item &&
+    typeof item === 'object' &&
+    typeof item.id === 'string' &&
+    typeof item.timestamp === 'number' &&
+    Number.isFinite(item.timestamp) &&
+    typeof item.netWpm === 'number' &&
+    Number.isFinite(item.netWpm) &&
+    typeof item.accuracy === 'number' &&
+    Number.isFinite(item.accuracy)
+  );
+}
+
 export function loadHistory() {
   try {
     const raw = localStorage.getItem(HISTORY_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.slice(0, MAX_HISTORY_ITEMS) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter(isValidSession).slice(0, MAX_HISTORY_ITEMS)
+      : [];
   } catch {
     return [];
   }
@@ -69,7 +87,9 @@ export function saveTheme(theme) {
 export function loadCustomText(fallback) {
   try {
     const saved = localStorage.getItem(CUSTOM_TEXT_KEY);
-    if (saved && saved.trim().length > 0) return saved;
+    if (typeof saved === 'string' && saved.trim().length > 0) {
+      return saved.slice(0, MAX_CUSTOM_TEXT_LENGTH);
+    }
   } catch {
     // Ignore
   }
@@ -78,7 +98,9 @@ export function loadCustomText(fallback) {
 
 export function saveCustomText(text) {
   try {
-    localStorage.setItem(CUSTOM_TEXT_KEY, text);
+    if (typeof text === 'string') {
+      localStorage.setItem(CUSTOM_TEXT_KEY, text.slice(0, MAX_CUSTOM_TEXT_LENGTH));
+    }
   } catch {
     // Ignore
   }

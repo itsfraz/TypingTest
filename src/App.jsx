@@ -31,10 +31,11 @@ function formatSeconds(totalSec) {
 }
 
 function simplifyForThumbMode(text) {
-  return text
+  const simplified = text
     .replace(/[^a-zA-Z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  return simplified.length > 0 ? simplified : text;
 }
 
 function createInitialTracker() {
